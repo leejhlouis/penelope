@@ -8,6 +8,10 @@ version = '1.0.0'
 
 android {
   namespace 'app.penelope.drive'
+
+  defaultConfig {
+    consumerProguardFiles 'workmanager-rules.pro'
+  }
 }
 
 dependencies {
