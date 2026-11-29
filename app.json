@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "Penelope",
+    "slug": "penelope",
+    "platforms": [
+      "android"
+    ],
+    "userInterfaceStyle": "dark",
+    "android": {
+      "package": "app.penelope.habits"
+    },
+    "plugins": [
+      "expo-sqlite",
+      "expo-background-task",
+      "./with-android-build.cjs"
+    ],
+    "scheme": "penelope"
+  }
+}

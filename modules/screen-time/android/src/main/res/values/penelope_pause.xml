@@ -1,0 +1,4 @@
+<resources>
+  <string name="penelope_pause_label">Penelope app pause</string>
+  <string name="penelope_pause_description">Shows a habit you chose when you open a selected app. Uses the foreground app name and does not read screen content.</string>
+</resources>

@@ -1,0 +1,13 @@
+node_modules/
+.expo/
+dist/
+/android/
+agconnect-services.json
+
+.scratch/
+.env*
+*.keystore
+*.jks
+modules/*/android/build/
+modules/*/android/.cxx/
+modules/*/android/.gradle/

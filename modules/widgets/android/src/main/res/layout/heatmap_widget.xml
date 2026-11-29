@@ -1,0 +1,10 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/heatmap" android:layout_width="match_parent" android:layout_height="match_parent"
+  android:orientation="vertical" android:padding="12dp" android:background="@drawable/widget_background">
+  <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:ellipsize="end" android:maxLines="1" android:textColor="#E6E1E5" android:textSize="16sp"/>
+  <ImageView android:id="@+id/grid" android:layout_width="match_parent" android:layout_height="0dp"
+    android:layout_weight="1" android:scaleType="fitCenter" android:contentDescription="@string/penelope_widget_heatmap"/>
+  <TextView android:id="@+id/subtitle" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:textColor="#B8B2BF" android:textSize="13sp"/>
+</LinearLayout>
