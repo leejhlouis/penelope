@@ -30,6 +30,6 @@ The local release build uses the generated development signing key. Keep the sam
 
 ## Sport activity sync
 
-In Android Health Connect, allow Health Sync to write Huawei Health activities and distance. Connect Hevy directly to Health Connect and enable Health Connect when saving workouts. For GPS activities recorded in Strava, enable its Health Connect integration in **Manage Apps and Devices**.
+In Android Settings, open **Health Connect** and check that your workout app can write exercise sessions and distance. Penelope reads the records available in Health Connect.
 
 In Penelope, open **Settings → Activity sync → Sync activities** and grant read access to exercise and distance. Penelope reads the most recent 29 days. A run with distance adds kilometers to **Running** and each strength or weightlifting session adds one to **Workout**. Imported entries use the workout start date in Jakarta and are included in the optional Google Drive backup.

@@ -19,7 +19,7 @@ Verify date boundaries, undo, and backup validation through their public behavio
 
 ## Follow-up
 
-Explore NFC for Kindle reading, Hevy, and Anki automation after manual logging is in use. Live multi-device editing and public distribution are outside the MVP.
+Explore NFC for Kindle reading and Anki automation after manual logging is in use. Validate optional workout and running imports through Android Health Connect on the S25 Ultra. Live multi-device editing and public distribution are outside the MVP.
 
 ## Automatic tracking and home-screen access
 
