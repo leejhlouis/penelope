@@ -4,6 +4,8 @@ Penelope is a dark Android habit tracker with offline quick logging, Jakarta day
 
 ## Android build
 
+Penelope requires Android 8.0 (API 26) or later. Activity sync requires Health Connect to be available on the device.
+
 Use Node.js 22, JDK 17, Android SDK platform 37.0, and the Android NDK. Connect a phone with USB debugging enabled to install and test a development build.
 
 ```powershell
