@@ -7,12 +7,13 @@ import { initialize, log, monday, readHistory, saveHabit, shift, today, undo } f
 import type { Habit, Total } from './storage';
 import { ScreenTime } from './screen-time';
 import { DriveBackup } from './drive';
+import { ActivitySync } from './activity-sync';
 
 const colors = { bg: '#121212', panel: '#1E1E1E', field: '#2C2C2C', text: '#E6E1E5', muted: '#B8B2BF', accent: '#D0BCFF', line: '#49454F', good: '#79C77A', bad: '#F2B8B5' };
 const tabs = ['Today', 'History', 'Settings'] as const;
 const widgets = requireOptionalNativeModule<{ refresh(): Promise<void> }>('PenelopeWidgets');
 type Tab = typeof tabs[number];
-const settingsSections = ['Habits', 'Screen time', 'Google Drive'] as const;
+const settingsSections = ['Habits', 'Screen time', 'Activity sync', 'Google Drive'] as const;
 type SettingsSection = typeof settingsSections[number];
 type Notice = { text: string; label?: string; action?: () => void };
 const blank: Habit = { id: '', title: '', unit: 'min', target: 30, quick: 15, direction: 'minimum', cadence: 'daily', archived: 0 };
@@ -280,6 +281,7 @@ function Penelope() {
           onUpdate={reloadAndRefreshWidgets} habits={active} />
       </View> : null}
       {ready ? <View style={tab === 'Settings' && settings === 'Google Drive' ? undefined : s.hidden}><DriveBackup onRestore={reloadAndRefreshWidgets} /></View> : null}
+      {ready && tab === 'Settings' && settings === 'Activity sync' && <ActivitySync onUpdate={reloadAndRefreshWidgets} />}
     </ScrollView>
     {notice && <View accessibilityLiveRegion="polite" style={s.snackbar}><Text style={s.label}>{notice.text}</Text>
       {notice.label && notice.action ? <Button label={notice.label} onPress={notice.action} /> : null}</View>}
