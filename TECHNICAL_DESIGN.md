@@ -27,7 +27,7 @@ Start with TypeScript, React Native, Expo development builds, and SQLite. The Sa
 - **Today** shows configured habits and offers one-tap completion or a saved default duration. Reading, classes, and language study also accept a custom duration. Negative habits accept a count or duration against a maximum target. A zero entered by the user and a day with no observation carry different meanings.
 - **Habit** stores a UUID, title, unit, target direction and amount, cadence, and optional archive timestamp. **Entry** stores a UUID, habit ID, amount, occurrence timestamp in UTC, local habit date, source, optional note, and optional deletion timestamp. Use `Asia/Jakarta` as the initial habit timezone and persist the derived local date so travel does not move past entries. Compute daily and weekly totals from entries, with weeks starting Monday.
 - SQLite is authoritative. Write each action in one local transaction, then show the result and offer Undo. If the write fails, show a retry action and keep the total consistent with storage. Derive the UI and history from the same local queries. No account setup or network request sits on the logging path.
-- For imported entries, enforce uniqueness on provider, provider account ID, and external activity ID. Store the provider's values separately from user edits and dismissal so retries preserve both. Start with one mapped habit per imported activity. Entries from different sources can be reconciled by the user until matching rules are validated.
+- Health Connect imports use a stable ID derived from the exercise session record. Repeated syncs update the same entry and preserve its local dismissal. Assign the Jakarta date from the session start.
 
 ## Google Drive backup and restore
 
@@ -39,12 +39,14 @@ Validate snapshot version, structure, and references before restoring. With exis
 
 ## Fitness integrations
 
-Exercise habits use manual logging in this MVP.
+Exercise habits support manual logging. The optional Android Health Connect importer reads recent sessions and distance on demand. It maps runs with distance to **Running** in kilometers and strength or weightlifting sessions to one **Workout** credit. The first implementation uses a rolling 29-day window and requires read access to exercise and distance. [Android workout integration](https://developer.android.com/health-and-fitness/health-connect/experiences/workouts)
+
+Health Connect fits Penelope's Android-first, local storage model. The legacy Google Fit APIs used OAuth and cloud-centric storage, closed to new developer sign-ups in May 2024, and are supported through the end of 2026. Health Connect uses Android permissions, and coverage depends on which records the source apps write to the device. [Google Fit platform overview](https://developers.google.com/fit/overview/) · [Fit migration guide](https://developer.android.com/health-and-fitness/health-connect/migration/fit)
 
 | Area | First path | Follow-up experiment |
 | --- | --- | --- |
-| Gym | One-tap workout log | Manual |
-| Running | One-tap run log | Manual |
+| Workout | One-tap workout log | Verify strength session import via Health Connect |
+| Running | One-tap run log | Verify running distance import via Health Connect |
 | Anki and classes | One-tap completion or minutes | Verify a stable local or export-based source from the user's Anki setup |
 | Kindle and physical books | One-tap reading or session timer | Compare the app shortcut with an NFC sticker on the Kindle case. Test tap reliability on the actual hardware and whether it saves time |
 | Screen time | Manual minutes or counts | Spike Android usage access, verify aggregates against Samsung's display, then evaluate whether an interruption is worth its permission and UX costs |

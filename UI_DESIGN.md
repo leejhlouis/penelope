@@ -211,6 +211,8 @@ Flat list, no cards.
 │  Screen time                    │
 │  Tracking 3 apps             › │
 │─────────────────────────────────│
+│  Activity sync               › │
+│─────────────────────────────────│
 │  [Today] [History] [Settings]   │
 └─────────────────────────────────┘
 ```
@@ -221,10 +223,11 @@ Flat list, no cards.
 - `Restore` outlined button (disabled if no cloud data)
 - Authorization status banner if re-auth needed
 
-**Deferred Huawei Health design** (Figma reference):
-- [Connect](https://www.figma.com/design/Spcp7JvOXQZcNv7XNjSxC3/Penelope?node-id=28-2) from Settings to grant read-only exercise access.
-- [Connected](https://www.figma.com/design/Spcp7JvOXQZcNv7XNjSxC3/Penelope?node-id=28-9) shows the last successful sync, Sync now, and recent imports. The [import preview](https://www.figma.com/design/Spcp7JvOXQZcNv7XNjSxC3/Penelope?node-id=28-16) shows an example run with time, distance, and duration.
-- [Offline](https://www.figma.com/design/Spcp7JvOXQZcNv7XNjSxC3/Penelope?node-id=30-2) preserves the last successful sync and offers Try again. [Reconnect](https://www.figma.com/design/Spcp7JvOXQZcNv7XNjSxC3/Penelope?node-id=28-23) handles lost authorization. Manual logging stays available.
+**Activity sync sub-screen**
+
+- **Sync activities** requests read access to exercise and distance through Android Health Connect when needed.
+- Show progress while reading records, then show the number of matched activities or an empty result. If access is unavailable, direct the user to Android Health Connect settings.
+- Keep manual logging available from **Today**.
 
 **Screen time sub-screen**:
 - App list with toggle: Track only / Track + pause
