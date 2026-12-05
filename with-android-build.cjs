@@ -1,6 +1,14 @@
-const { withAppBuildGradle } = require('expo/config-plugins');
+const { AndroidConfig, withAndroidManifest, withAppBuildGradle } = require('expo/config-plugins');
 
 module.exports = function withAndroidBuild(config) {
+  const displayPermission = 'android.permission.WRITE_SECURE_SETTINGS';
+  config = withAndroidManifest(config, mod => {
+    AndroidConfig.Permissions.removePermissions(mod.modResults, [displayPermission]);
+    if (process.env.PENELOPE_EXPERIMENTAL_GRAYSCALE === '1') {
+      AndroidConfig.Permissions.ensurePermission(mod.modResults, displayPermission);
+    }
+    return mod;
+  });
   return withAppBuildGradle(config, mod => {
     const source = mod.modResults.contents;
     if (source.includes('CMAKE_OBJECT_PATH_MAX')) {

@@ -1,5 +1,7 @@
 import { requireOptionalNativeModule } from 'expo';
-import { AppState, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AppState, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Search, Smartphone, X } from './icons';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useCallback, useEffect, useState } from 'react';
 import { useSQLiteContext } from 'expo-sqlite';
 import { shift, today } from './storage';
@@ -8,7 +10,7 @@ import type { Habit } from './storage';
 type InstalledApp = { packageName: string; label: string };
 type UsageEvent = { kind: 'resume' | 'pause' | 'end'; at: number; packageName: string; activity: string };
 type Usage = { milliseconds: number; opens: number };
-type Rule = { packageName: string; redirectHabitId: string | null; limitMinutes: number | null };
+type Rule = { packageName: string; redirectHabitId: string | null; limitMinutes: number | null; repeatMinutes: number | null; unlockWithHabit: number };
 type Native = {
   hasAccess(): Promise<boolean>;
   openAccessSettings(): Promise<void>;
@@ -57,14 +59,20 @@ export function summarizeUsage(events: UsageEvent[], packages: string[], from: n
 export function ScreenTime({ limit, onUpdate, habits }: { limit?: number; onUpdate: () => void; habits: Habit[] }) {
   const db = useSQLiteContext();
   const [apps, setApps] = useState<InstalledApp[]>([]);
+  const [query, setQuery] = useState('');
+  const [preview, setPreview] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [usage, setUsage] = useState<Map<string, Usage>>(new Map());
   const [status, setStatus] = useState('Checking usage access…');
   const [hasAccess, setHasAccess] = useState(false);
   const [rules, setRules] = useState<Rule[]>([]);
   const [editing, setEditing] = useState<InstalledApp>();
+  const [pauseOnOpen, setPauseOnOpen] = useState(false);
   const [redirectHabit, setRedirectHabit] = useState<string | null>(null);
   const [appLimit, setAppLimit] = useState('');
+  const [repeat, setRepeat] = useState('');
+  const [unlock, setUnlock] = useState(false);
+  const unlockHabit = habits.find(habit => habit.id === redirectHabit && habit.direction === 'minimum' && habit.cadence === 'daily' && habit.target > 0);
   const [destinations, setDestinations] = useState<Record<string, string>>({});
 
   const refresh = useCallback(async () => {
@@ -141,20 +149,31 @@ export function ScreenTime({ limit, onUpdate, habits }: { limit?: number; onUpda
   function editRule(app: InstalledApp) {
     const rule = rules.find(item => item.packageName === app.packageName);
     setEditing(app);
+    setPauseOnOpen(!!rule);
     setRedirectHabit(rule?.redirectHabitId ?? null);
     setAppLimit(rule?.limitMinutes == null ? '' : String(rule.limitMinutes));
+    setRepeat(rule?.repeatMinutes == null ? '' : String(rule.repeatMinutes));
+    setUnlock(rule?.unlockWithHabit === 1);
   }
 
   async function saveRule(enabled: boolean) {
     if (!editing) return;
     const minutes = appLimit.trim() ? Number(appLimit) : null;
+    const interval = repeat.trim() ? Number(repeat) : null;
+    if (enabled && (interval !== null && (!Number.isInteger(interval) || interval < 1 || interval > 120))) {
+      setStatus('Enter a re-prompt interval between 1 and 120 minutes.');
+      return;
+    }
     if (enabled && minutes !== null && (!Number.isInteger(minutes) || minutes < 0 || minutes > 1440)) {
       setStatus('Enter a daily limit between 0 and 1440 minutes.');
       return;
     }
     try {
       if (enabled) {
-        await db.runAsync('INSERT OR REPLACE INTO pause_rules VALUES (?, ?, ?)', editing.packageName, redirectHabit, minutes);
+        await db.runAsync(
+          'INSERT OR REPLACE INTO pause_rules (packageName, redirectHabitId, limitMinutes, repeatMinutes, unlockWithHabit) VALUES (?, ?, ?, ?, ?)',
+          editing.packageName, redirectHabit, minutes, interval, unlock && unlockHabit ? 1 : 0,
+        );
       } else {
         await db.runAsync('DELETE FROM pause_rules WHERE packageName = ?', editing.packageName);
       }
@@ -179,24 +198,61 @@ export function ScreenTime({ limit, onUpdate, habits }: { limit?: number; onUpda
   }
 
   const total = [...usage.values()].reduce((sum, item) => sum + item.milliseconds, 0);
+  const usedMinutes = Math.floor(total / 60000);
+  const search = query.trim().toLocaleLowerCase();
+  const visibleApps = apps.filter(app => !search
+    || app.label.toLocaleLowerCase().includes(search) || app.packageName.toLocaleLowerCase().includes(search));
   return <View style={styles.section}>
-    <Text style={styles.label}>{status}</Text>
+    <View style={styles.summary}>
+      <View style={styles.appLabel}>
+        <Text style={styles.label}>Daily budget</Text>
+        <Text style={styles.heading}>{limit === undefined ? 'Not set' : `${limit} min`}</Text>
+      </View>
+      <View style={styles.usage}>
+        <Text style={styles.label}>Today’s tracked usage</Text>
+        <Text style={styles.heading}>{hasAccess ? `${usedMinutes} min` : '—'}</Text>
+        {hasAccess && limit !== undefined ? <Text style={styles.action}>{Math.abs(limit - usedMinutes)} min {usedMinutes > limit ? 'over' : 'left'}</Text> : null}
+      </View>
+    </View>
+    <Text accessibilityLiveRegion="polite" style={styles.label}>{status}</Text>
     {native && !hasAccess ? <Pressable accessibilityRole="button" style={styles.control}
       onPress={() => { void native.openAccessSettings().catch(() => setStatus('Could not open Usage Access settings.')); }}>
       <Text style={styles.action}>Open Usage Access settings</Text>
     </Pressable> : null}
-    {hasAccess && usage.size ? <Text style={styles.label}>
-      {Math.floor(total / 60000)} min{limit === undefined ? '' : ' / ' + limit + ' min daily limit'}
-    </Text> : null}
     {hasAccess ? <Pressable accessibilityRole="button" style={styles.control} onPress={() => { void refresh(); }}>
       <Text style={styles.action}>Refresh</Text>
     </Pressable> : null}
     {native ? <Pressable accessibilityRole="button" style={styles.control}
       onPress={() => { void native.openPauseSettings().catch(() => setStatus('Could not open Accessibility settings.')); }}>
-      <Text style={styles.action}>Enable optional app pause in Accessibility settings</Text>
+      <Text style={styles.action}>Open Accessibility settings for app pauses</Text>
     </Pressable> : null}
+    {!editing && <>
+      <Text accessibilityRole="header" style={styles.heading}>Apps</Text>
+      <View style={styles.search}>
+        <Search size={20} color="#B8B2BF" />
+        <TextInput accessibilityLabel="Search installed apps" placeholder="Search apps" placeholderTextColor="#B8B2BF"
+          style={styles.searchInput} value={query} onChangeText={setQuery} autoCorrect={false}
+          autoCapitalize="none" returnKeyType="search" />
+        {!!query && <Pressable accessibilityRole="button" accessibilityLabel="Clear app search" style={styles.searchClear} onPress={() => setQuery('')}>
+          <X size={19} color="#F3EFF5" />
+        </Pressable>}
+      </View>
+      {search && !visibleApps.length ? <Text accessibilityLiveRegion="polite" style={styles.label}>No apps match your search.</Text> : null}
+    </>}
     {editing ? <View style={styles.section}>
-      <Text style={styles.heading}>{editing.label} pause</Text>
+      <Text style={styles.heading}>{editing.label} rules</Text>
+      <View style={[styles.appRow, styles.ruleCard]}>
+        <View style={styles.appLabel}>
+          <Text style={styles.ruleTitle}>Pause on open</Text>
+          <Text style={styles.label}>Show a choice before using {editing.label}.</Text>
+        </View>
+        <Switch accessibilityLabel="Pause on open" value={pauseOnOpen} onValueChange={setPauseOnOpen}
+          trackColor={{ true: '#D0BCFF', false: '#49454F' }} />
+      </View>
+      {pauseOnOpen && <View style={styles.ruleCard}>
+      <Text style={styles.ruleTitle}>Ask again after (minutes)</Text>
+      <TextInput style={styles.input} accessibilityLabel="Ask again after (minutes)" value={repeat} onChangeText={setRepeat} keyboardType="number-pad" />
+      <Text style={styles.label}>Leave blank to pause only when the app opens.</Text>
       <Text style={styles.label}>Default habit</Text>
       <ScrollView horizontal contentContainerStyle={styles.options}>
         <Pressable accessibilityRole="button" style={styles.control} onPress={() => setRedirectHabit(null)}>
@@ -225,14 +281,28 @@ export function ScreenTime({ limit, onUpdate, habits }: { limit?: number; onUpda
       </> : null}
       <Text style={styles.label}>Daily limit in minutes (optional)</Text>
       <TextInput style={styles.input} accessibilityLabel="Daily limit in minutes" value={appLimit} onChangeText={setAppLimit} keyboardType="number-pad" />
-      <Pressable accessibilityRole="button" style={styles.control} onPress={() => { void saveRule(true); }}>
-        <Text style={styles.action}>Save and pause</Text>
+      </View>}
+      {pauseOnOpen && unlockHabit ? <>
+      <Text style={styles.heading}>Optional unlock</Text>
+      <View style={[styles.appRow, styles.ruleCard]}>
+        <View style={styles.appLabel}>
+          <Text style={styles.ruleTitle}>{unlockHabit.title} unlock</Text>
+          <Text style={styles.label}>Log today’s goal to earn one {repeat.trim() || '10'}-minute session.</Text>
+        </View>
+        <Switch accessibilityLabel={`Require ${unlockHabit.title} to unlock`} value={unlock} onValueChange={setUnlock} />
+      </View></> : null}
+      <Text accessibilityLiveRegion="polite" style={styles.label}>{status === 'Today' ? '' : status}</Text>
+      <Pressable accessibilityRole="button" style={styles.save} onPress={() => { void saveRule(pauseOnOpen); }}>
+        <Text style={styles.saveLabel}>Save settings</Text>
       </Pressable>
-      <Pressable accessibilityRole="button" style={styles.control} onPress={() => { void saveRule(false); }}>
-        <Text style={styles.action}>Track only</Text>
+      {pauseOnOpen && <Pressable accessibilityRole="button" style={styles.previewButton} onPress={() => setPreview(true)}>
+        <Text style={styles.ruleTitle}>Preview app block</Text>
+      </Pressable>}
+      <Pressable accessibilityRole="button" style={styles.control} onPress={() => setEditing(undefined)}>
+        <Text style={styles.action}>Cancel</Text>
       </Pressable>
     </View> : null}
-    {apps.map(app => {
+    {!editing && visibleApps.map(app => {
       const enabled = selected.includes(app.packageName);
       const item = usage.get(app.packageName);
       return <View key={app.packageName} style={styles.appRow}>
@@ -246,17 +316,57 @@ export function ScreenTime({ limit, onUpdate, habits }: { limit?: number; onUpda
         </Pressable> : null}
       </View>;
     })}
+    {preview && editing && <Modal animationType="fade" onRequestClose={() => setPreview(false)}>
+      <SafeAreaView style={styles.previewScreen}>
+        <ScrollView contentContainerStyle={styles.previewContent}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close preview" style={styles.previewClose} onPress={() => setPreview(false)}>
+            <X size={22} color="#F3EFF5" />
+          </Pressable>
+          <Smartphone color="#D0BCFF" size={50} />
+          <Text style={styles.heading}>{editing.label}</Text>
+          <Text style={styles.label}>Preview · {editing.label} is paused.</Text>
+          <View style={styles.ruleCard}>
+            <Text style={styles.ruleTitle}>{appLimit.trim() ? `${appLimit} min daily limit` : 'No daily limit set'}</Text>
+            <Text style={styles.label}>{repeat.trim() ? `Ask again after ${repeat} min` : 'Pause when the app opens'}</Text>
+          </View>
+          <View accessibilityRole="text" style={styles.previewActions}>
+            {(unlock && unlockHabit
+              ? [`Log ${unlockHabit.title}`, 'Open Penelope', 'Leave']
+              : [habits.find(habit => habit.id === redirectHabit)?.title ?? 'Other options', 'Continue', 'Continue in grayscale', 'Leave']
+            ).map((label, index) => <View key={label} style={index === 0 ? styles.save : styles.previewButton}>
+              <Text style={index === 0 ? styles.saveLabel : styles.ruleTitle}>{label}</Text>
+            </View>)}
+          </View>
+          <Text style={styles.label}>Preview actions are inactive.</Text>
+          <Pressable accessibilityRole="button" style={styles.save} onPress={() => setPreview(false)}><Text style={styles.saveLabel}>Done</Text></Pressable>
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>}
   </View>;
 }
 
 const styles = StyleSheet.create({
   section: { marginTop: 24, gap: 8 },
-  heading: { fontSize: 22, color: '#E6E1E5' },
+  summary: { flexDirection: 'row', padding: 16, gap: 12, borderRadius: 16, backgroundColor: '#232226', borderWidth: StyleSheet.hairlineWidth, borderColor: '#49454F' },
+  usage: { flex: 1, paddingLeft: 12, borderLeftWidth: StyleSheet.hairlineWidth, borderColor: '#766E7B' },
+  heading: { fontSize: 22, fontWeight: '700', color: '#F3EFF5' },
   label: { fontSize: 14, color: '#B8B2BF' },
   action: { fontSize: 14, color: '#D0BCFF' },
   control: { minHeight: 48, justifyContent: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderColor: '#49454F' },
-  appRow: { flexDirection: 'row', gap: 16 },
+  appRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   appLabel: { flex: 1 },
+  ruleCard: { gap: 8, borderRadius: 16, padding: 14, backgroundColor: '#232226' },
+  ruleTitle: { color: '#F3EFF5', fontSize: 16, fontWeight: '600' },
+  save: { minHeight: 48, borderRadius: 16, backgroundColor: '#D0BCFF', alignItems: 'center', justifyContent: 'center' },
+  saveLabel: { color: '#381E72', fontSize: 15, fontWeight: '700' },
   options: { gap: 16 },
   input: { color: '#E6E1E5', minHeight: 48, backgroundColor: '#2C2C2C', paddingHorizontal: 12 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 14, paddingRight: 4, borderRadius: 14, backgroundColor: '#232226' },
+  searchInput: { flex: 1, minHeight: 48, color: '#F3EFF5', fontSize: 16 },
+  searchClear: { minHeight: 48, minWidth: 48, alignItems: 'center', justifyContent: 'center' },
+  previewButton: { minHeight: 48, borderRadius: 16, backgroundColor: '#343238', alignItems: 'center', justifyContent: 'center' },
+  previewScreen: { flex: 1, backgroundColor: '#141317' },
+  previewContent: { flexGrow: 1, justifyContent: 'center', padding: 24, gap: 16 },
+  previewClose: { minWidth: 48, minHeight: 48, alignSelf: 'flex-end', alignItems: 'center', justifyContent: 'center' },
+  previewActions: { gap: 8 },
 });

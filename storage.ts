@@ -10,9 +10,11 @@ export type Habit = {
   direction: 'minimum' | 'maximum';
   cadence: 'daily' | 'weekly';
   archived: number;
+  emoji?: string | null;
 };
 
 export type Total = { habitId: string; day: string; amount: number };
+export type Entry = Total & { id: string; occurredAt: string };
 const jakarta = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit',
 });
@@ -72,10 +74,20 @@ export async function initialize(db: SQLiteDatabase) {
         ['Classes', 'min', 30, 30], ['Mandarin', 'min', 30, 15], ['Screen time', 'min', 120, 15],
       ] as const;
       for (const [title, unit, target, quick] of defaults) {
-        await tx.runAsync('INSERT INTO habits VALUES (?, ?, ?, ?, ?, ?, ?, 0)',
+        await tx.runAsync('INSERT INTO habits (id, title, unit, target, quick, direction, cadence, archived) VALUES (?, ?, ?, ?, ?, ?, ?, 0)',
           randomUUID(), title, unit, target, quick, title === 'Screen time' ? 'maximum' : 'minimum', 'daily');
       }
       await tx.execAsync('PRAGMA user_version = 1');
+    }
+    if ((version?.user_version ?? 0) < 2) {
+      await tx.execAsync(`
+        ALTER TABLE pause_rules ADD COLUMN repeatMinutes INTEGER;
+        ALTER TABLE pause_rules ADD COLUMN unlockWithHabit INTEGER NOT NULL DEFAULT 0;
+        PRAGMA user_version = 2;
+      `);
+    }
+    if ((version?.user_version ?? 0) < 3) {
+      await tx.execAsync('ALTER TABLE habits ADD COLUMN emoji TEXT; PRAGMA user_version = 3;');
     }
     await tx.execAsync(`
       INSERT OR IGNORE INTO settings
@@ -99,6 +111,13 @@ export async function readHistory(db: SQLiteDatabase) {
   `);
 }
 
+export function readEntries(db: SQLiteDatabase, firstDay: string) {
+  return db.getAllAsync<Entry>(
+    'SELECT id, habitId, day, amount, occurredAt FROM entries WHERE deletedAt IS NULL AND day >= ? ORDER BY occurredAt DESC',
+    firstDay,
+  );
+}
+
 export async function log(db: SQLiteDatabase, habitId: string, amount: number) {
   if (!Number.isFinite(amount) || amount < 0) throw new Error('Invalid amount');
   const id = randomUUID();
@@ -116,12 +135,16 @@ export async function undo(db: SQLiteDatabase, id: string) {
     new Date().toISOString(), id);
 }
 
+export async function restoreEntry(db: SQLiteDatabase, id: string) {
+  await db.runAsync('UPDATE entries SET deletedAt = NULL WHERE id = ?', id);
+}
+
 export async function saveHabit(db: SQLiteDatabase, habit: Habit) {
   await db.runAsync(`
-    INSERT INTO habits VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO habits (id, title, unit, target, quick, direction, cadence, archived, emoji) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET title=excluded.title, unit=excluded.unit,
       target=excluded.target, quick=excluded.quick, direction=excluded.direction,
-      cadence=excluded.cadence, archived=excluded.archived
+      cadence=excluded.cadence, archived=excluded.archived, emoji=excluded.emoji
   `, habit.id || randomUUID(), habit.title, habit.unit, habit.target, habit.quick,
-  habit.direction, habit.cadence, habit.archived);
+  habit.direction, habit.cadence, habit.archived, habit.emoji ?? null);
 }

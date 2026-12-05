@@ -35,6 +35,11 @@ class ScreenTimeModule : Module() {
       context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
+    AsyncFunction("openApp") { packageName: String ->
+      val intent = requireNotNull(context.packageManager.getLaunchIntentForPackage(packageName)) { "App is unavailable" }
+      context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
     AsyncFunction("listApps") {
       val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
       val manager = context.packageManager

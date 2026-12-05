@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { createSnapshot, parseSnapshot, restoreSnapshot } from './backup';
 import { initialize } from './storage';
+import { ChevronRight, RefreshCw } from './icons';
 
 const drive = requireOptionalNativeModule<{ authorize(interactive: boolean): Promise<string> }>('PenelopeDrive');
 const api = 'https://www.googleapis.com/drive/v3/files';
@@ -88,11 +89,13 @@ TaskManager.defineTask(task, async () => {
   }
 });
 
-export function DriveBackup({ onRestore }: { onRestore: () => void }) {
+export function DriveBackup({ onRestore, mode, onOpen }: { onRestore: () => void; mode: 'hidden' | 'summary' | 'detail'; onOpen: () => void }) {
   const db = useSQLiteContext();
   const busy = useRef(false);
   const [status, setStatus] = useState('Connect to Google Drive to back up your habits.');
   const [working, setWorking] = useState(false);
+  const [lastBackup, setLastBackup] = useState<string>();
+  const [backupFailed, setBackupFailed] = useState(false);
 
   const backUp = useCallback(async (interactive: boolean) => {
     if (!drive || busy.current) return;
@@ -100,6 +103,10 @@ export function DriveBackup({ onRestore }: { onRestore: () => void }) {
     try {
       if (interactive) setWorking(true);
       const result = await runBackup(db, interactive);
+      if (result) {
+        setLastBackup(result.stamp);
+        setBackupFailed(false);
+      }
       if (result?.pruned) {
         setStatus('Last backup: ' + new Date(result.stamp).toLocaleString());
       } else if (result) {
@@ -111,6 +118,7 @@ export function DriveBackup({ onRestore }: { onRestore: () => void }) {
         });
       }
     } catch {
+      setBackupFailed(true);
       setStatus('Backup could not complete. Check your connection and Google Drive access.');
     } finally {
       busy.current = false;
@@ -122,6 +130,7 @@ export function DriveBackup({ onRestore }: { onRestore: () => void }) {
     let active = true;
     void db.getFirstAsync<{ value: string }>("SELECT value FROM settings WHERE key = 'drive.backup'").then(last => {
       if (!active || !last) return;
+      setLastBackup(last.value);
       setStatus('Last backup: ' + new Date(last.value).toLocaleString());
       void backUp(false);
     }).catch(() => { if (active) setStatus('Could not read backup status.'); });
@@ -157,6 +166,23 @@ export function DriveBackup({ onRestore }: { onRestore: () => void }) {
     }
   }
 
+  if (mode === 'hidden') return null;
+  if (mode === 'summary') return <View style={styles.card}>
+    <Pressable accessibilityRole="button" onPress={onOpen} style={styles.summary}>
+      <RefreshCw size={20} color="#F3EFF5" />
+      <View style={styles.summaryText}>
+        <Text style={styles.title}>Google Drive backup</Text>
+        <Text accessibilityLiveRegion="polite" style={backupFailed ? styles.error : styles.body}>
+          {backupFailed ? 'Backup failed' : lastBackup ? 'Last successful backup · ' + new Date(lastBackup).toLocaleString() : 'Back up or restore your habit history'}
+        </Text>
+        {backupFailed && lastBackup && <Text style={styles.body}>Last successful backup · {new Date(lastBackup).toLocaleString()}</Text>}
+      </View>
+      <ChevronRight size={18} color="#B8B2BF" />
+    </Pressable>
+    {backupFailed && <Pressable accessibilityRole="button" disabled={working} style={styles.retry} onPress={() => { void backUp(true); }}>
+      <Text style={styles.retryText}>{working ? 'Backing up…' : 'Retry backup'}</Text>
+    </Pressable>}
+  </View>;
   return <View style={styles.section}>
     <Text style={styles.body} accessibilityLiveRegion="polite">{drive ? status : 'Google Drive requires the Penelope Android build.'}</Text>
     {drive ? <View style={styles.actions}>
@@ -172,4 +198,11 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: 12 },
   button: { minHeight: 48, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 24, backgroundColor: '#2C2C2C' },
   action: { color: '#D0BCFF', fontWeight: '500' },
+  card: { marginBottom: 5, paddingHorizontal: 12, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: '#3D3943', backgroundColor: '#232226' },
+  summary: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 62, paddingVertical: 7 },
+  summaryText: { flex: 1, gap: 4 },
+  title: { color: '#F3EFF5', fontSize: 16, fontWeight: '500' },
+  error: { color: '#F2B8B5' },
+  retry: { minHeight: 48, margin: 6, marginLeft: 30, alignSelf: 'flex-start', borderRadius: 14, paddingHorizontal: 16, justifyContent: 'center', backgroundColor: '#D1B6FB' },
+  retryText: { color: '#381E72', fontWeight: '600' },
 });

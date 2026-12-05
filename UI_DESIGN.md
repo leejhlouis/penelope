@@ -291,3 +291,29 @@ Widget colors follow the same dark tokens — no separate light layout.
 - Chip groups use `Role.RadioGroup` where mutually exclusive
 - Snackbars announced to TalkBack
 - Color is never the sole differentiator (shape/icon backup on heatmap cells)
+
+## Icon-first navigation mockups
+
+- [Polished activity screens](docs/design/penelope-activity-polished.png) show Today, History, Settings, quick logging, and habit editing.
+- [Polished screen-time flow](docs/design/penelope-screen-time-polished.png) shows settings, the initial pause, an active grayscale session, the timed re-prompt, and the optional reading unlock.
+
+In the screen-time concept, the daily budget gives usage feedback. The optional per-app timer counts foreground use after either Continue choice and brings back the pause when time expires. The grayscale choice applies to the whole display for that session. The active state shows a text status and time remaining. If grayscale is unavailable, show why and keep the regular Continue action available. The separate unlock experiment gives one timed session after the user manually logs the configured habit. The 10-minute session and 20-minute reading target in the mockups are examples.
+
+Automatic grayscale is available in local Android builds generated with `PENELOPE_EXPERIMENTAL_GRAYSCALE=1` during Expo prebuild. Grant the permission on the test device with `adb shell pm grant app.penelope.habits android.permission.WRITE_SECURE_SETTINGS`. The session restores the prior display settings when it ends, and the accessibility service recovers a saved display state when it restarts. Standard builds show the unavailable state.
+
+- [Activity and navigation](docs/design/penelope-activity-redesign.png) covers Home, History, Settings, the activity sheet, and Edit activity.
+- [Screen time](docs/design/penelope-screen-time-redesign.png) covers setup, session length, timer, time’s up, breathing, and activity unlock.
+
+The mockups use the dark palette above. Bottom tabs pair icons with short labels. An X dismisses a sheet or exits a preview, and a left arrow goes back one step.
+
+## Mockup polish task
+
+Polish the two linked mockups in `docs/design` before implementation. Keep this task at the design level. Update the screen-time flow to make its relationship with the existing habit redirect and optional pause clear, and resolve these states and decisions in the mockup:
+
+- Add an optional timed re-prompt after Continue. Show how the user chooses the duration, how remaining time is communicated, and what appears when time expires. Keep Leave, Continue, and the configured activity available at the prompt. Make the timing and interruption opt-in and understandable.
+- Add **Continue in grayscale** wherever the pause already offers **Continue**, including the timed re-prompt. Explain that it temporarily turns the whole phone display grayscale while the selected app is in use. The existing session timer applies to either Continue choice. Restore the previous display setting when the user leaves or switches apps, locks the phone, or reaches the next prompt. Show the active grayscale state with a text label, and show an unavailable state if the device cannot apply it. Confirm system-wide grayscale support on the target Android device before committing to implementation.
+- Clarify the timed session and daily budget relationship. The current setup shows a daily budget and a maximum session length, while the timer says the app will be blocked when time is up. Show which limit governs each outcome and what the user can do when either limit is reached.
+- Refine the habit-to-unlock proposal as an optional experiment for one app and one manually logged habit. Show the setup and completion path, the earned access window, and a clear escape choice. Do not imply automatic habit verification.
+- Check the screen-time setup, session timer, time’s-up, breathing, activity-unlock, and activity/navigation screens for consistent labels, navigation, and Android dark-theme styling.
+
+Deliverable: refreshed mockup images and matching screen-flow notes in this design section. No application or native-module implementation is included in this task.

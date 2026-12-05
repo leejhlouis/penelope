@@ -42,7 +42,8 @@ function habit(value: unknown): value is Habit {
     && amount(value.target) && amount(value.quick)
     && (value.direction === 'minimum' || value.direction === 'maximum')
     && (value.cadence === 'daily' || value.cadence === 'weekly')
-    && (value.archived === 0 || value.archived === 1);
+    && (value.archived === 0 || value.archived === 1)
+    && (value.emoji == null || (typeof value.emoji === 'string' && value.emoji.length <= 16));
 }
 
 function entry(value: unknown): value is Entry {
@@ -116,8 +117,8 @@ export async function restoreSnapshot(db: SQLiteDatabase, json: string, replaceE
       DELETE FROM settings WHERE key IN ('usage.habit', 'huawei.run', 'huawei.workout', 'huawei.lastSync');
     `);
     for (const h of snapshot.habits) {
-      await tx.runAsync('INSERT INTO habits VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        h.id, h.title, h.unit, h.target, h.quick, h.direction, h.cadence, h.archived);
+      await tx.runAsync('INSERT INTO habits (id, title, unit, target, quick, direction, cadence, archived, emoji) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        h.id, h.title, h.unit, h.target, h.quick, h.direction, h.cadence, h.archived, h.emoji ?? null);
     }
     for (const e of snapshot.entries) {
       await tx.runAsync('INSERT INTO entries VALUES (?, ?, ?, ?, ?, ?)',
