@@ -9,7 +9,11 @@
       <category android:name="android.intent.category.LAUNCHER" />
     </intent>
   </queries>
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <application>
+    <receiver android:name=".RoutineGrayscaleRecovery" android:exported="false">
+      <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>
+    </receiver>
     <activity android:name=".RoutinePauseActivity" android:exported="true"
       android:label="Penelope pause" android:theme="@android:style/Theme.Material.NoActionBar"
       android:excludeFromRecents="true">

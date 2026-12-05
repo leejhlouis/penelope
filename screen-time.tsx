@@ -238,7 +238,7 @@ export function ScreenTime({ limit, onUpdate, habits }: { limit?: number; onUpda
         accessibilityState={{ checked: mode === option }} style={styles.control} onPress={() => {
           void native.setInterventionMode(option).then(() => setMode(option)).catch(() => setStatus('Could not change app pause method.'));
         }}><Text style={mode === option ? styles.action : styles.label}>{mode === option ? '✓ ' : ''}{option === 'accessibility' ? 'Accessibility' : 'Samsung Routines (experimental)'}</Text></Pressable>)}
-      {mode === 'routine' && <Text style={styles.label}>Turn off Penelope in Android Accessibility settings. Enable Usage Access, then create a Samsung routine for each app: when the app opens, open “Penelope pause”. Availability and timing depend on your Samsung device. Continue returns to the app; no reminder appears while it stays open. Grayscale is not available in this mode.</Text>}
+      {mode === 'routine' && <Text style={styles.label}>Turn off Penelope in Android Accessibility settings. Enable Usage Access, then create a Samsung routine for each app: when the app opens, open Penelope. Availability and timing depend on your Samsung device. Opening Penelope manually immediately after a paused app may also show the pause. Continue returns to the app; no reminder appears while it stays open. Grayscale requires a local build and Android display access granted using ADB; color is restored after the session, possibly later when the phone is idle.</Text>}
     </View>}
     {native ? <Pressable accessibilityRole="button" style={styles.control}
       onPress={() => { void native.openPauseSettings().catch(() => setStatus('Could not open Accessibility settings.')); }}>

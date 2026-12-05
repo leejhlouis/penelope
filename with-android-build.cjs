@@ -1,6 +1,13 @@
-const { AndroidConfig, withAndroidManifest, withAppBuildGradle, withGradleProperties } = require('expo/config-plugins');
+const { AndroidConfig, withAndroidManifest, withAppBuildGradle, withGradleProperties, withMainActivity } = require('expo/config-plugins');
 
 module.exports = function withAndroidBuild(config) {
+  config = withMainActivity(config, mod => {
+    if (!mod.modResults.contents.includes('RoutinePauseActivity.routeLauncher')) {
+      mod.modResults.contents = mod.modResults.contents.replace('    super.onCreate(null)', '    super.onCreate(null)\n    app.penelope.screentime.RoutinePauseActivity.routeLauncher(this)');
+      mod.modResults.contents = mod.modResults.contents.replace('  override fun getMainComponentName()', '  override fun onNewIntent(intent: android.content.Intent) {\n    super.onNewIntent(intent)\n    setIntent(intent)\n    app.penelope.screentime.RoutinePauseActivity.routeLauncher(this)\n  }\n\n  override fun getMainComponentName()');
+    }
+    return mod;
+  });
   const displayPermission = 'android.permission.WRITE_SECURE_SETTINGS';
   config = withAndroidManifest(config, mod => {
     AndroidConfig.Permissions.removePermissions(mod.modResults, [displayPermission]);
