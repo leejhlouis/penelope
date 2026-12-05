@@ -8,13 +8,14 @@ import { initialize, log, monday, readEntries, readHistory, restoreEntry, saveHa
 import type { Entry, Habit, Total } from './storage';
 import { ScreenTime } from './screen-time';
 import { DriveBackup } from './drive';
+import { ActivitySync } from './activity-sync';
 
 const colors = { bg: '#141317', panel: '#232226', field: '#343238', text: '#F3EFF5', muted: '#C8C1CD', accent: '#D1B6FB', line: '#3D3943', good: '#8AD77C', bad: '#F2B8B5' };
 const tabs = ['Today', 'History', 'Settings'] as const;
 const widgets = requireOptionalNativeModule<{ refresh(): Promise<void> }>('PenelopeWidgets');
 const screenTime = requireOptionalNativeModule<{ openApp(packageName: string): Promise<void> }>('PenelopeScreenTime');
 type Tab = typeof tabs[number];
-type SettingsSection = 'Habits' | 'Screen time' | 'Google Drive';
+type SettingsSection = 'Habits' | 'Screen time' | 'Activity sync' | 'Google Drive';
 type Notice = { text: string; label?: string; action?: () => void; returnToApp?: () => void };
 const blank: Habit = { id: '', title: '', unit: 'min', target: 30, quick: 15, direction: 'minimum', cadence: 'daily', archived: 0 };
 const number = new Intl.NumberFormat('en', { maximumFractionDigits: 2 });
@@ -454,6 +455,9 @@ function Penelope() {
           </View>
           <ChevronRight size={18} color={colors.muted} />
         </Pressable>}
+      {ready && tab === 'Settings' && !settings && <Pressable accessibilityRole="button" style={s.cardRow} onPress={() => setSettings('Activity sync')}>
+        <Dumbbell size={21} color={colors.text} /><View style={s.grow}><Text style={s.label}>Activity sync</Text><Text style={s.muted}>Connect Health Connect</Text></View><ChevronRight size={18} color={colors.muted} />
+      </Pressable>}
       {ready && <DriveBackup onRestore={reloadAndRefreshWidgets} onOpen={() => setSettings('Google Drive')}
         mode={tab !== 'Settings' ? 'hidden' : settings === 'Google Drive' ? 'detail' : settings ? 'hidden' : 'summary'} />}
       {ready && tab === 'Settings' && !settings && <>
@@ -477,6 +481,7 @@ function Penelope() {
         <ScreenTime limit={active.find(h => h.title === 'Screen time' && h.cadence === 'daily' && h.unit === 'min')?.target}
           onUpdate={reloadAndRefreshWidgets} habits={active} />
       </View> : null}
+      {ready && tab === 'Settings' && settings === 'Activity sync' && <ActivitySync onUpdate={reloadAndRefreshWidgets} />}
     </ScrollView>
     {notice && <View accessibilityLiveRegion="polite" style={s.snackbar}>
       <Text style={[s.label, s.flex]}>{notice.text}</Text>

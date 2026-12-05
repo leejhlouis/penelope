@@ -1,12 +1,16 @@
-const { AndroidConfig, withAndroidManifest, withAppBuildGradle } = require('expo/config-plugins');
+const { AndroidConfig, withAndroidManifest, withAppBuildGradle, withGradleProperties } = require('expo/config-plugins');
 
 module.exports = function withAndroidBuild(config) {
   const displayPermission = 'android.permission.WRITE_SECURE_SETTINGS';
   config = withAndroidManifest(config, mod => {
     AndroidConfig.Permissions.removePermissions(mod.modResults, [displayPermission]);
-    if (process.env.PENELOPE_EXPERIMENTAL_GRAYSCALE === '1') {
-      AndroidConfig.Permissions.ensurePermission(mod.modResults, displayPermission);
-    }
+    if (process.env.PENELOPE_EXPERIMENTAL_GRAYSCALE === '1') AndroidConfig.Permissions.ensurePermission(mod.modResults, displayPermission);
+    return mod;
+  });
+  config = withGradleProperties(config, mod => {
+    const key = 'android.minSdkVersion';
+    mod.modResults = mod.modResults.filter(item => item.type !== 'property' || item.key !== key);
+    mod.modResults.push({ type: 'property', key, value: '26' });
     return mod;
   });
   return withAppBuildGradle(config, mod => {

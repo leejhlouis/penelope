@@ -1,0 +1,4 @@
+<resources>
+  <string name="penelope_activity_access_title">Penelope activity access</string>
+  <string name="penelope_activity_access_description">Penelope reads exercise sessions and running distance when you sync. It saves matching habit entries on this device. If Google Drive backup is enabled, those entries are included in your private Penelope backup. You can change access in Android Health Connect settings.</string>
+</resources>
