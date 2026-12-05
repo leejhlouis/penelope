@@ -35,6 +35,25 @@ class ScreenTimeModule : Module() {
       context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
+    AsyncFunction("getInterventionMode") {
+      context.getSharedPreferences("intervention", Context.MODE_PRIVATE).getString("mode", "accessibility") ?: "accessibility"
+    }
+
+    AsyncFunction("setInterventionMode") { mode: String ->
+      require(mode == "accessibility" || mode == "routine")
+      check(context.getSharedPreferences("intervention", Context.MODE_PRIVATE).edit().putString("mode", mode).commit())
+    }
+
+    AsyncFunction("testRoutinePause") { packageName: String ->
+      context.startActivity(Intent(context, RoutinePauseActivity::class.java)
+        .putExtra("test_package", packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    AsyncFunction("clearRoutineSession") { packageName: String ->
+      context.getSharedPreferences("routine_sessions", Context.MODE_PRIVATE).edit()
+        .remove(packageName).remove("earned:$packageName").apply()
+    }
+
     AsyncFunction("openApp") { packageName: String ->
       val intent = requireNotNull(context.packageManager.getLaunchIntentForPackage(packageName)) { "App is unavailable" }
       context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

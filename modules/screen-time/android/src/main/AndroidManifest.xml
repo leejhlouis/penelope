@@ -10,6 +10,14 @@
     </intent>
   </queries>
   <application>
+    <activity android:name=".RoutinePauseActivity" android:exported="true"
+      android:label="Penelope pause" android:theme="@android:style/Theme.Material.NoActionBar"
+      android:excludeFromRecents="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
     <service android:name=".PauseService" android:exported="true"
       android:label="@string/penelope_pause_label"
       android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">

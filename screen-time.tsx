@@ -15,6 +15,10 @@ type Native = {
   hasAccess(): Promise<boolean>;
   openAccessSettings(): Promise<void>;
   openPauseSettings(): Promise<void>;
+  getInterventionMode(): Promise<string>;
+  setInterventionMode(mode: string): Promise<void>;
+  testRoutinePause(packageName: string): Promise<void>;
+  clearRoutineSession(packageName: string): Promise<void>;
   listApps(): Promise<InstalledApp[]>;
   readEvents(from: number, to: number, packages: string[]): Promise<UsageEvent[]>;
 };
@@ -65,6 +69,7 @@ export function ScreenTime({ limit, onUpdate, habits }: { limit?: number; onUpda
   const [usage, setUsage] = useState<Map<string, Usage>>(new Map());
   const [status, setStatus] = useState('Checking usage access…');
   const [hasAccess, setHasAccess] = useState(false);
+  const [mode, setMode] = useState('accessibility');
   const [rules, setRules] = useState<Rule[]>([]);
   const [editing, setEditing] = useState<InstalledApp>();
   const [pauseOnOpen, setPauseOnOpen] = useState(false);
@@ -90,7 +95,8 @@ export function ScreenTime({ limit, onUpdate, habits }: { limit?: number; onUpda
       setDestinations(Object.fromEntries(links.map(link => [link.habitId, link.packageName])));
       const packages = records.map(record => record.packageName);
       setSelected(packages);
-      const [access, installed] = await Promise.all([native.hasAccess(), native.listApps()]);
+      const [access, installed, interventionMode] = await Promise.all([native.hasAccess(), native.listApps(), native.getInterventionMode()]);
+      setMode(interventionMode);
       setApps(installed);
       setHasAccess(access);
       if (!access) {
@@ -139,7 +145,10 @@ export function ScreenTime({ limit, onUpdate, habits }: { limit?: number; onUpda
   async function toggle(packageName: string, enabled: boolean) {
     try {
       if (enabled) await db.runAsync('INSERT OR IGNORE INTO tracked_apps VALUES (?)', packageName);
-      else await db.runAsync('DELETE FROM tracked_apps WHERE packageName = ?', packageName);
+      else {
+        await db.runAsync('DELETE FROM tracked_apps WHERE packageName = ?', packageName);
+        await native?.clearRoutineSession(packageName);
+      }
       await refresh();
     } catch {
       setStatus('Could not save app selection.');
@@ -176,6 +185,7 @@ export function ScreenTime({ limit, onUpdate, habits }: { limit?: number; onUpda
         );
       } else {
         await db.runAsync('DELETE FROM pause_rules WHERE packageName = ?', editing.packageName);
+        await native?.clearRoutineSession(editing.packageName);
       }
       setEditing(undefined);
       await refresh();
@@ -222,6 +232,14 @@ export function ScreenTime({ limit, onUpdate, habits }: { limit?: number; onUpda
     {hasAccess ? <Pressable accessibilityRole="button" style={styles.control} onPress={() => { void refresh(); }}>
       <Text style={styles.action}>Refresh</Text>
     </Pressable> : null}
+    {native && <View style={styles.ruleCard}>
+      <Text style={styles.ruleTitle}>App pause method</Text>
+      {(['accessibility', 'routine'] as const).map(option => <Pressable key={option} accessibilityRole="radio"
+        accessibilityState={{ checked: mode === option }} style={styles.control} onPress={() => {
+          void native.setInterventionMode(option).then(() => setMode(option)).catch(() => setStatus('Could not change app pause method.'));
+        }}><Text style={mode === option ? styles.action : styles.label}>{mode === option ? '✓ ' : ''}{option === 'accessibility' ? 'Accessibility' : 'Samsung Routines (experimental)'}</Text></Pressable>)}
+      {mode === 'routine' && <Text style={styles.label}>Turn off Penelope in Android Accessibility settings. Enable Usage Access, then create a Samsung routine for each app: when the app opens, open “Penelope pause”. Availability and timing depend on your Samsung device. Continue returns to the app; no reminder appears while it stays open. Grayscale is not available in this mode.</Text>}
+    </View>}
     {native ? <Pressable accessibilityRole="button" style={styles.control}
       onPress={() => { void native.openPauseSettings().catch(() => setStatus('Could not open Accessibility settings.')); }}>
       <Text style={styles.action}>Open Accessibility settings for app pauses</Text>
@@ -297,6 +315,10 @@ export function ScreenTime({ limit, onUpdate, habits }: { limit?: number; onUpda
       </Pressable>
       {pauseOnOpen && <Pressable accessibilityRole="button" style={styles.previewButton} onPress={() => setPreview(true)}>
         <Text style={styles.ruleTitle}>Preview app block</Text>
+      </Pressable>}
+      {mode === 'routine' && rules.some(rule => rule.packageName === editing.packageName) && <Pressable accessibilityRole="button" style={styles.control}
+        onPress={() => { void native?.testRoutinePause(editing.packageName).catch(() => setStatus('Could not open the routine test.')); }}>
+        <Text style={styles.action}>Test saved routine pause</Text>
       </Pressable>}
       <Pressable accessibilityRole="button" style={styles.control} onPress={() => setEditing(undefined)}>
         <Text style={styles.action}>Cancel</Text>
